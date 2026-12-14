@@ -2,6 +2,7 @@ import express from 'express';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import dotenv from 'dotenv';
+import crypto from 'crypto';
 import rateLimit from 'express-rate-limit';
 
 dotenv.config();
@@ -85,10 +86,21 @@ app.post('/api/explain', aiLimiter, async (req, res) => {
   try {
     const { ref, text, curatedRefs = [] } = req.body || {};
     if (!ref) return res.status(400).json({ error: 'Missing "ref" in request body' });
-    if (ref.length > 150) return res.status(400).json({ error: 'Reference is too long' });
+    if (typeof ref !== 'string' || ref.length > 150) return res.status(400).json({ error: 'Reference is too long' });
+    if (text != null && (typeof text !== 'string' || text.length > 3000)) {
+      return res.status(400).json({ error: 'Passage text is too long' });
+    }
+    if (!Array.isArray(curatedRefs) || curatedRefs.length > 20 ||
+        curatedRefs.some(r => typeof r !== 'string' || r.length > 60)) {
+      return res.status(400).json({ error: 'Invalid cross-reference list' });
+    }
     if (!ANTHROPIC_API_KEY) return res.status(500).json({ error: 'Server is missing ANTHROPIC_API_KEY' });
 
-    const cacheKey = ref.trim().toLowerCase();
+    // The cache key includes a hash of the passage text the browser sent. That way someone who
+    // submits fake text for a real verse only ever gets their own cached answer back — they can't
+    // replace the explanation every other visitor sees for that verse.
+    const textHash = crypto.createHash('sha256').update(text || '').digest('hex').slice(0, 16);
+    const cacheKey = `${ref.trim().toLowerCase()}|${textHash}`;
     if (explanationCache.has(cacheKey)) {
       return res.json(explanationCache.get(cacheKey));
     }
@@ -130,7 +142,7 @@ const SITUATION_CACHE_MAX = 200;
 app.post('/api/situation', aiLimiter, async (req, res) => {
   try {
     const { situationText } = req.body || {};
-    if (!situationText || !situationText.trim()) {
+    if (typeof situationText !== 'string' || !situationText.trim()) {
       return res.status(400).json({ error: 'Missing "situationText" in request body' });
     }
     if (situationText.length > 600) {
@@ -185,8 +197,9 @@ const verseCache = new Map();
 
 app.get('/api/verse', verseLimiter, async (req, res) => {
   try {
-    const ref = (req.query.ref || '').trim();
-    const translation = (req.query.translation || 'kjv').toLowerCase();
+    const ref = String(req.query.ref || '').trim();
+    const translation = String(req.query.translation || 'kjv').toLowerCase();
+    if (!['kjv', 'web'].includes(translation)) return res.status(400).json({ error: 'Unsupported translation' });
     if (!ref) return res.status(400).json({ error: 'Missing "ref" query parameter' });
     if (ref.length > 150) return res.status(400).json({ error: 'Reference is too long' });
 

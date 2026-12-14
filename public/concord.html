@@ -1422,8 +1422,8 @@
       return;
     }
     historyList.innerHTML = list.map(item => `
-      <button class="cc-history-item" data-ref="${item.ref}">
-        <span>${item.ref}</span>
+      <button class="cc-history-item" data-ref="${esc(item.ref)}">
+        <span>${esc(item.ref)}</span>
         <span class="cc-history-time">${formatHistoryTime(item.ts)}</span>
       </button>
     `).join('');
@@ -1474,8 +1474,8 @@
       return;
     }
     bookmarksList.innerHTML = list.map(item => `
-      <button class="cc-history-item" data-ref="${item.ref}">
-        <span>${item.ref}</span>
+      <button class="cc-history-item" data-ref="${esc(item.ref)}">
+        <span>${esc(item.ref)}</span>
         <span class="cc-history-time">saved</span>
       </button>
     `).join('');
@@ -1696,7 +1696,7 @@
     verseCard.innerHTML = `
       ${todayBadge}
       ${prophecyBannerHTML(ref)}
-      <div class="cc-verse-tag">${ref}</div> ${shareButtonHTML()} ${bookmarkButtonHTML(ref)} ${printButtonHTML()}<br/>
+      <div class="cc-verse-tag">${esc(ref)}</div> ${shareButtonHTML()} ${bookmarkButtonHTML(ref)} ${printButtonHTML()}<br/>
       <span class="cc-source-badge">${sourceLabel}</span>
       <div class="cc-verse-text">${verseText}</div>
       ${fallbackNote}
@@ -1705,7 +1705,7 @@
 
   function renderVerseCardLoading(ref) {
     verseCard.innerHTML = `
-      <div class="cc-verse-tag">${ref}</div><br/>
+      <div class="cc-verse-tag">${esc(ref)}</div><br/>
       <span class="cc-source-badge">Looking up full text…</span>
       <div class="cc-verse-text" style="opacity:0.5;">Fetching from the full-Bible lookup…</div>
     `;
@@ -1715,18 +1715,18 @@
     updateStructuredData(ref, data.text, data.translation);
     verseCard.innerHTML = `
       ${prophecyBannerHTML(ref)}
-      <div class="cc-verse-tag">${ref}</div> ${shareButtonHTML()} ${bookmarkButtonHTML(ref)} ${printButtonHTML()}<br/>
-      <span class="cc-source-badge live">Source: ${data.translation} · live lookup</span>
-      <div class="cc-verse-text">${data.text}</div>
+      <div class="cc-verse-tag">${esc(ref)}</div> ${shareButtonHTML()} ${bookmarkButtonHTML(ref)} ${printButtonHTML()}<br/>
+      <span class="cc-source-badge live">Source: ${esc(data.translation)} · live lookup</span>
+      <div class="cc-verse-text">${esc(data.text)}</div>
     `;
   }
 
   function renderVerseCardUnavailable(ref, message) {
     verseCard.innerHTML = `
-      <div class="cc-verse-tag">${ref}</div> ${shareButtonHTML()} ${bookmarkButtonHTML(ref)}<br/>
+      <div class="cc-verse-tag">${esc(ref)}</div> ${shareButtonHTML()} ${bookmarkButtonHTML(ref)}<br/>
       <span class="cc-source-badge unverified">Couldn't fetch text</span>
       <div class="cc-verse-text">Full text not available right now — check your Bible for exact wording. The explanation below still covers what this passage is about.</div>
-      <div class="cc-verse-note">${message || 'The lookup service may be temporarily unavailable.'}</div>
+      <div class="cc-verse-note">${esc(message || 'The lookup service may be temporarily unavailable.')}</div>
     `;
   }
 
@@ -1781,7 +1781,7 @@
     svg.setAttribute('aria-label', `Thread map centered on ${ref}, showing ${nodes.length} connected verse${nodes.length === 1 ? '' : 's'}`);
 
     svgParts.push(`<circle cx="${cx}" cy="${cy}" r="9" fill="var(--oxblood)" />`);
-    svgParts.push(`<text x="${cx}" y="${cy + 26}" text-anchor="middle" class="cc-node-label" font-weight="600">${ref}</text>`);
+    svgParts.push(`<text x="${cx}" y="${cy + 26}" text-anchor="middle" class="cc-node-label" font-weight="600">${esc(ref)}</text>`);
 
     nodes.forEach((node, i) => {
       const angle = (360 / n) * i;
@@ -1792,9 +1792,9 @@
       const kindLabel = node.kind === 'curated' ? 'curated cross-reference' : node.kind === 'situational' ? 'part of your guided path' : 'AI-suggested connection';
 
       svgParts.push(`<path class="cc-thread-path" d="M ${cx} ${cy} Q ${mid.x} ${mid.y} ${pt.x} ${pt.y}" stroke="${style.color}" stroke-width="1.6" ${style.dash} />`);
-      svgParts.push(`<g class="cc-thread-node" data-ref="${node.ref}" tabindex="0" role="button" aria-label="Go to ${node.ref}, ${kindLabel}">
+      svgParts.push(`<g class="cc-thread-node" data-ref="${esc(node.ref)}" tabindex="0" role="button" aria-label="Go to ${esc(node.ref)}, ${kindLabel}">
         <circle class="cc-node-circle" cx="${pt.x}" cy="${pt.y}" r="5.5" fill="${style.color}" />
-        <text x="${pt.x}" y="${pt.y + (pt.y > cy ? 16 : -10)}" text-anchor="middle" class="cc-node-label">${node.ref}</text>
+        <text x="${pt.x}" y="${pt.y + (pt.y > cy ? 16 : -10)}" text-anchor="middle" class="cc-node-label">${esc(node.ref)}</text>
       </g>`);
     });
 
@@ -1826,8 +1826,13 @@
     return `${banner}<div class="cc-loading"><span class="cc-dot"></span><span class="cc-dot"></span><span class="cc-dot"></span> Studying the passage…</div>`;
   }
 
+  // Escape anything dynamic (links, AI output, API text, errors) before it goes into innerHTML.
+  function esc(value) {
+    return String(value ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  }
+
   function reasonBannerHTML(reason) {
-    return `<div class="cc-reason-banner"><h4>Why this connects</h4><p>${reason}</p></div>`;
+    return `<div class="cc-reason-banner"><h4>Why this connects</h4><p>${esc(reason)}</p></div>`;
   }
 
   function renderExplanation(data) {
@@ -1835,9 +1840,9 @@
     explanationEl.innerHTML = `
       ${banner}
       <div class="cc-explain-grid">
-        <div class="cc-explain-card"><h4>Summary</h4><p>${data.summary}</p></div>
-        <div class="cc-explain-card"><h4>Context</h4><p>${data.context}</p></div>
-        <div class="cc-explain-card"><h4>Application</h4><p>${data.application}</p></div>
+        <div class="cc-explain-card"><h4>Summary</h4><p>${esc(data.summary)}</p></div>
+        <div class="cc-explain-card"><h4>Context</h4><p>${esc(data.context)}</p></div>
+        <div class="cc-explain-card"><h4>Application</h4><p>${esc(data.application)}</p></div>
       </div>
     `;
   }
@@ -1846,7 +1851,7 @@
     if (!currentPath) { pathTrack.innerHTML = ''; return; }
     pathTrack.innerHTML = currentPath.map((step, i) => `
       <button class="cc-path-step ${i === currentPathIndex ? 'active' : ''}" data-idx="${i}">
-        <span class="cc-step-num">${i + 1}</span>${step.ref}
+        <span class="cc-step-num">${i + 1}</span>${esc(step.ref)}
       </button>
     `).join('');
     pathTrack.querySelectorAll('.cc-path-step').forEach(btn => {
@@ -1892,7 +1897,7 @@
       ];
       renderThreadMap(ref, nodes);
     } catch (err) {
-      explanationEl.innerHTML = `${currentReasonBanner ? reasonBannerHTML(currentReasonBanner) : ''}<div class="cc-error">Couldn't reach the explanation service right now. (${err.message || 'unknown error'}) The curated cross-references above are still accurate.</div>`;
+      explanationEl.innerHTML = `${currentReasonBanner ? reasonBannerHTML(currentReasonBanner) : ''}<div class="cc-error">Couldn't reach the explanation service right now. (${esc(err.message || 'unknown error')}) The curated cross-references above are still accurate.</div>`;
       const nodes = [
         ...curatedRefs.map(r2 => ({ ref: r2, kind: 'curated' })),
         ...(currentPath ? currentPath.filter(p => p.ref !== ref).map(p => ({ ref: p.ref, kind: 'situational' })) : [])
@@ -1971,7 +1976,7 @@
       if (!currentPath.length) throw new Error('No path returned');
       goToPathStep(0);
     } catch (err) {
-      pathTrack.innerHTML = `<div class="cc-error">Couldn't find a starting point right now. (${err.message || 'unknown error'}) Try the reference search below instead.</div>`;
+      pathTrack.innerHTML = `<div class="cc-error">Couldn't find a starting point right now. (${esc(err.message || 'unknown error')}) Try the reference search below instead.</div>`;
     } finally {
       situationBtn.disabled = false;
       situationBtn.textContent = 'Find where to start';
